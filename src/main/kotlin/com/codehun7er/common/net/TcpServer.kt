@@ -16,6 +16,7 @@ class TcpServer(
         running = true
         val ss = ServerSocket(port)
         serverSocket = ss
+        
         executor.submit {
             while (running) {
                 try {

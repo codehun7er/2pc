@@ -48,6 +48,7 @@ class ParticipantApp(
     private fun recover() {
         val startMs = System.currentTimeMillis()
         val lines = wal.readAll()
+
         for (line in lines) {
             val event = objectMapper.readValue(line, ParticipantWalEvent::class.java)
             when (event.event) {
@@ -76,6 +77,7 @@ class ParticipantApp(
                 }
             }
         }
+
         val replayMs = System.currentTimeMillis() - startMs
         if (lines.isNotEmpty()) {
             println("[$id] Recovery: replayed ${lines.size} WAL entries, ${balances.size} accounts, ${reservations.size} active reservations, walReplayMs=$replayMs")
@@ -132,9 +134,8 @@ class ParticipantApp(
             return when (existing.state) {
                 ParticipantState.PREPARED, ParticipantState.COMMITTED ->
                     Envelope(type = MessageType.VOTE, txId = txId, vote = "COMMIT")
-                ParticipantState.ABORTED ->
+                ParticipantState.ABORTED, ParticipantState.INIT ->
                     Envelope(type = MessageType.VOTE, txId = txId, vote = "ABORT")
-                else -> Envelope(type = MessageType.VOTE, txId = txId, vote = "ABORT")
             }
         }
 
@@ -146,6 +147,7 @@ class ParticipantApp(
                     println("[$id] PREPARE $txId: VOTE_ABORT (insufficient funds: ${parsed.account} available=$available, need=${parsed.amount})")
                     return Envelope(type = MessageType.VOTE, txId = txId, vote = "ABORT")
                 }
+
                 reservations[txId] = Reservation(parsed.account, parsed.amount)
             }
         }
@@ -169,6 +171,7 @@ class ParticipantApp(
         if (rec.state == ParticipantState.COMMITTED) {
             return Envelope(type = MessageType.ACK, txId = txId, kind = "COMMITTED")
         }
+
         if (rec.state != ParticipantState.PREPARED) return null
 
         doCommit(txId)
@@ -183,6 +186,7 @@ class ParticipantApp(
         if (rec.state == ParticipantState.ABORTED) {
             return Envelope(type = MessageType.ACK, txId = txId, kind = "ABORTED")
         }
+
         if (rec.state == ParticipantState.COMMITTED) return null
         if (rec.state != ParticipantState.PREPARED) return null
 
@@ -195,6 +199,7 @@ class ParticipantApp(
         for (parsed in parseOperations(rec.operation)) {
             applyOperation(parsed)
         }
+
         reservations.remove(txId)
         records[txId] = rec.copy(state = ParticipantState.COMMITTED)
 

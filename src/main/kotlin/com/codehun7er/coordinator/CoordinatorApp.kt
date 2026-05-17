@@ -131,10 +131,10 @@ class CoordinatorApp(
 
         println("[coordinator] Transfer $txId: $from -> $to ($amount), plan: $plan")
 
-        // Phase 1: Prepare (parallel, grouped by node)
         val groupedOps = plan.groupBy { it.node }.mapValues { (_, entries) ->
             entries.joinToString(";") { it.op }
         }
+
         val votes = ConcurrentHashMap<String, String>()
         val prepareThreads = groupedOps.map { (node, combinedOp) ->
             Thread {
@@ -146,6 +146,7 @@ class CoordinatorApp(
                 println("[coordinator] Phase 1 $txId: $node voted $vote")
             }
         }
+
         prepareThreads.forEach { it.start() }
         prepareThreads.forEach { it.join() }
         val allCommit = votes.values.all { it == "COMMIT" }
@@ -164,7 +165,6 @@ class CoordinatorApp(
 
         println("[coordinator] Phase 2 $txId: decision=$decision")
 
-        // Phase 2: Commit/Abort
         broadcastDecision(txId, plan, decision)
 
         return Envelope(type = MessageType.RESPONSE, status = "OK", txId = txId, decision = decision)
@@ -173,6 +173,7 @@ class CoordinatorApp(
     private fun broadcastDecision(txId: String, plan: List<PlanEntry>, decision: String) {
         val msgType = if (decision == "COMMIT") MessageType.COMMIT else MessageType.ABORT
         val uniqueNodes = plan.map { it.node }.distinct()
+
         for (node in uniqueNodes) {
             val endpoint = shards[node]!!
             val msg = Envelope(type = msgType, txId = txId)
@@ -214,7 +215,7 @@ class CoordinatorApp(
         val shardId = shardOf(account)
         val endpoint = shards[shardId]!!
         val msg = Envelope(type = MessageType.SET_BALANCE, account = account, amount = amount)
-        val response = rpcClient.send(endpoint.host, endpoint.port, msg, rpcTimeoutMs)
+        rpcClient.send(endpoint.host, endpoint.port, msg, rpcTimeoutMs)
             ?: return Envelope.error("Shard $shardId unreachable")
         return Envelope(type = MessageType.RESPONSE, status = "OK", account = account, balance = amount, nodeId = shardId)
     }
@@ -223,6 +224,7 @@ class CoordinatorApp(
         val txList = states.map { (txId, state) ->
             mapOf("txId" to txId, "state" to state.name)
         }
+
         return Envelope(type = MessageType.RESPONSE, status = "OK", transactions = txList)
     }
 
@@ -235,6 +237,7 @@ class CoordinatorApp(
                 ?: return Envelope.error("Shard $participantId unreachable")
             return Envelope(type = MessageType.RESPONSE, status = "OK", lines = response.lines, nodeId = participantId)
         }
+
         val lines = wal.readAll()
         return Envelope(type = MessageType.RESPONSE, status = "OK", lines = lines, nodeId = "coordinator")
     }
@@ -250,6 +253,7 @@ class CoordinatorApp(
                 allData[shardId] = mapOf("error" to "unreachable")
             }
         }
+
         return Envelope(type = MessageType.RESPONSE, status = "OK", shardData = allData)
     }
 
@@ -262,8 +266,10 @@ class CoordinatorApp(
             println("[coordinator] SET_DELAY $hook = ${ms}ms")
             return Envelope(type = MessageType.RESPONSE, status = "OK")
         }
+
         val endpoint = shards[component] ?: return Envelope.error("Unknown component: $component")
         val msg = Envelope(type = MessageType.SET_DELAY, hook = hook, ms = ms)
+
         return rpcClient.send(endpoint.host, endpoint.port, msg, rpcTimeoutMs)
             ?: Envelope.error("Shard $component unreachable")
     }
@@ -276,8 +282,10 @@ class CoordinatorApp(
             println("[coordinator] ARM_CRASH at hook: $hook")
             return Envelope(type = MessageType.RESPONSE, status = "OK")
         }
+
         val endpoint = shards[component] ?: return Envelope.error("Unknown component: $component")
         val msg = Envelope(type = MessageType.ARM_CRASH, hook = hook)
+        
         return rpcClient.send(endpoint.host, endpoint.port, msg, rpcTimeoutMs)
             ?: Envelope.error("Shard $component unreachable")
     }
@@ -302,6 +310,7 @@ class CoordinatorApp(
             TxState.DECIDED_ABORT -> "ABORT"
             else -> "UNKNOWN"
         }
+
         return Envelope(type = MessageType.STATUS_RESPONSE, txId = txId, decision = decision)
     }
 

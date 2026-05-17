@@ -14,8 +14,6 @@ fun main(args: Array<String>) {
     val port = argsMap["--port"]?.toInt() ?: error("Missing --port")
 
     println("2PC CLI connected to $host:$port")
-    println("Commands: transfer, balance, setBalance, clusterDump, listTransactions, txLog,")
-    println("          crashCoordinator, crashParticipant, setDelay, setRpcTimeout, setRpcRetries")
 
     val reader = BufferedReader(InputStreamReader(System.`in`, Charsets.UTF_8))
     while (true) {

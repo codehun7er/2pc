@@ -11,5 +11,6 @@ fun parseArgs(args: Array<String>): Map<String, String> {
             i++
         }
     }
+
     return map
 }
